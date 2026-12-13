@@ -1,104 +1,93 @@
-# HotSkins
+# HotSkin — скины карт Wallet без pairing
 
-HotSkins превращает фото в графические файлы оформления карты Wallet и
-позволяет сохранить их через системный выбор файлов iOS. Обычная сборка
-**не изменяет карты Apple Wallet**.
+Приложение под hotd0g: даёшь фото — оно само собирает нужные файлы и переписывает
+скин карты прямо на устройстве. Ни pairing-файла, ни туннеля `10.7.0.1`, ни
+компьютера, ни Rust-прослойки `AirliftFFI`.
 
-## Обычный sandbox iOS и доступ к Wallet
+## Что внутри
 
-`Hotd0gShim.h/.m` и `HDWallet.h/.m` остаются в репозитории, но исключены из
-обычной цели приложения `Skins`. Bridging Header также не подключён к этой
-цели. Приложение не компилирует и не линкует shim Hotd0g, не запрашивает
-специальные entitlements и не обращается к приватным файлам Wallet.
-
-Обычное iOS-приложение не может читать или записывать
-`/private/var/mobile/Library/Passes/Cards`. Apple Developer, Development,
-Distribution и действующие Enterprise-сертификаты не предоставляют такого
-доступа; подпись через Feather, KSign или другой инструмент переподписи не
-меняет sandbox приложения. Поэтому в этой сборке недоступны поиск карт,
-замена их оформления и сброс кэша. Успешная операция с Wallet не
-имитируется.
-
-Генератор фото продолжает работать: он создаёт PNG- и PDF-файлы скина и
-позволяет экспортировать их в Files. Это не устанавливает их в Wallet.
-
-## Требования
-
-- macOS с Xcode 16 или новее
-- iOS 17 или новее, iPhone
-- Уникальный Bundle Identifier и действующие сертификат и provisioning
-  profile для подписанной установки
-
-## Сборка unsigned Release IPA
-
-Unsigned IPA предназначена для последующей подписи собственной identity и
-подходящим provisioning profile:
-
-```bash
-cd HotSkin
-BUNDLE_ID=com.yourcompany.hotskins BUILD_MODE=unsigned ./build-ipa.sh
+```
+HotSkin/
+├── Skins.xcodeproj          # готовый проект (Xcode 16+, синхронизированная папка Sources)
+├── Info.plist
+└── Sources/
+    ├── HotSkinApp.swift     # точка входа
+    ├── ContentView.swift    # экран: доступ → карты → лог
+    ├── SkinRenderer.swift   # фото → 11 файлов Wallet
+    ├── HDWallet.h/.m        # слой Wallet: список карт, запись скинов, сброс кэша
+    ├── Hotd0gShim.h/.m      # вендоренный shim hotd0g (GPL-3.0) + наши правки
+    └── BridgingHeader.h
 ```
 
-Bundle ID по умолчанию — `com.kyuuriq197.hotskins`; замени его на identifier,
-зарегистрированный для твоей Apple Developer team. Скрипт собирает Release
-для generic iOS device, упаковывает `Payload/Skins.app`, проверяет ZIP и
-структуру приложения и явно сообщает, что результат не подписан. Файл:
-`HotSkin/build/Skins-Release-unsigned.ipa`.
+## Как собрать
 
-Unsigned IPA нельзя установить напрямую. Для подписи нужен provisioning
-profile, выданный для того же Bundle ID. Не добавляй entitlements, которые
-этот профиль не разрешает.
+1. Открыть `Skins.xcodeproj` в Xcode.
+2. Выбрать target **Skins** → Signing & Capabilities → **Team** = свой Apple ID
+   (Personal Team подходит; App Group не нужен — наоборот, без него путь идёт через hotd0g).
+3. Подключить iPhone, выбрать его как destination, **Run**.
+4. На телефоне: Настройки → Основные → VPN и управление устройством → доверить профилю.
 
-## Сборка и экспорт подписанной Release IPA через Xcode
-
-Для локальной подписи Xcode должен быть настроен на учётную запись с нужными
-сертификатами и профилями:
+Сборка из терминала (без подписи, только проверка компиляции):
 
 ```bash
-cd HotSkin
-BUNDLE_ID=com.yourcompany.hotskins \
-TEAM_ID=ABCDE12345 \
-BUILD_MODE=signed \
-EXPORT_METHOD=development \
-./build-ipa.sh
+xcodebuild -project Skins.xcodeproj -scheme Skins -configuration Release \
+  -sdk iphoneos -destination 'generic/platform=iOS' \
+  -derivedDataPath build/DD CODE_SIGNING_ALLOWED=NO build
 ```
 
-Допустимые `EXPORT_METHOD`: `development`, `ad-hoc`, `app-store-connect` и
-`enterprise`. Выбери тип и provisioning profile для нужного способа
-распространения. Например, Enterprise-экспорт требует действующего
-корпоративного Enterprise membership и соответствующего In-House профиля.
-Скрипт называет IPA подписанной только после успешного экспорта Xcode и
-проверки `codesign`.
+## Как пользоваться
 
-Для сборки в Xcode открой `Skins.xcodeproj`, задай Bundle ID, принадлежащий
-твоей команде, выбери team в **Signing & Capabilities** и собери или
-архивируй схему **Skins**. В проекте включена automatic signing; team,
-identity, profile и entitlements не зашиты.
+1. **Выбрать папку-носитель** — один раз, любую папку в «На iPhone». Это bookmark,
+   из которого hotd0g берёт FileProvider-идентификатор; без него доступа нет.
+2. **Найти карты** — приложение открывает `/private/var/mobile/Library/Passes/Cards`
+   и показывает список карт с превью текущего скина.
+3. Тап по карте → выбрать фото → приложение собирает 11 файлов, пишет их в
+   `<card-id>.pkpass` и портит кэш отрисовки.
+4. Смахнуть Wallet из переключателя приложений и открыть заново. Если фон не
+   сменился — перезагрузить устройство.
 
-## GitHub Actions
+## Как это работает под капотом
 
-`.github/workflows/build-ipa.yml` собирает и проверяет unsigned Release IPA
-при push, pull request или ручном запуске workflow и загружает её как
-artifact `HotSkins-unsigned-Release-IPA`. Workflow не хранит данные для
-подписи. Подписывать релиз нужно в Xcode с учётной записью и provisioning
-profile пользователя.
+- **Доступ.** `hd_direct_grant()` идёт от самого глубокого предка, который процесс
+  может `lstat` (обычно `/private/var`), вниз по одной компоненте: grant inode →
+  `opendir` → `readdir` → следующий inode. Это маршрут `LocalStorage fid=<inode>`
+  от `siriactionsd`. Никакого свипа по миллиону inode — несколько XPC-раундов на путь.
+- **Освобождение.** Промежуточные расширения освобождаются по мере спуска, целевое —
+  сразу после операции (`hd_release_extension`). На листинг — один grant, на запись
+  карты — один, на кэш — до двух. Двадцать карт не оставляют двадцать расширений.
+- **Запись.** Обычный `NSFileManager`/POSIX после grant. Права (`0644`) и класс защиты
+  данных берутся у старого файла — `passd` должен суметь прочитать новый.
+- **Кэш.** `FrontFace`/`Preview`/`PlaceHolder` в `<id>.cache` и `<id>.pkcache`
+  затираются мусором — тот же приём, что в AirCard, чтобы Wallet перерисовал карту.
+- **Файлы скина.** `cardBackgroundCombined`, `diffuse`, `background`, `strip` в
+  `@3x` (1536×969) и `@2x` (1024×646) + три PDF — ровно набор AirCard.
 
-## Файлы проекта
+## Статус проверки
 
-- `Sources/ContentView.swift` — выбор фото, генерация и явное описание
-  ограничения доступа к Wallet
-- `Sources/SkinRenderer.swift` — генерация PNG/PDF из фото
-- `Sources/SkinExportPicker.swift` — системный экспорт через Files
-- `Sources/HDWallet.h/.m` и `Sources/Hotd0gShim.h/.m` — исходники сохранены,
-  но не входят в обычную app target
-- `Sources/BridgingHeader.h` — исходник сохранён, но target его не подключает
+Текущий репозиторий содержит исходную реализацию, но сборка и XPC/FileProvider
+маршруты не проверены на устройстве в этой среде. Не утверждается, что доступ,
+запись или перерисовка работают на конкретной прошивке. Совместимость с iOS
+зависит от приватных сервисов и системных ответов, которые могут меняться.
+Подробный построчный и архитектурный аудит находится в [AUDIT.md](AUDIT.md).
 
-`Skins.ipa` в репозитории — ранее созданный unsigned-архив с Bundle ID
-`com.mak5er.hotskin`; скрипт сборки его не читает и не использует. Для
-тестирования и распространения используй новый artifact.
+Если на другой прошивке что-то из этого сломается:
+
+| Симптом | Что значит |
+|---|---|
+| `no access to Passes/Cards: …` | grant по inode не прошёл: в логе будет `direct grant …: anchor …` и конкретная компонента, на которой отказали |
+| `N file(s) could not be written` | расширение выдано read-only — демон счёл папку неwritable; тогда запись надо вести не через `LocalStorage`, а через маршрут `PhotosFileProvider` (он в шиме есть, `hd_photos_grant`) |
+| `Siri Shortcuts service unavailable … 4097` | подпись не совпадает с bundle id, или iOS ещё не зарегистрировала приложение (переустановить/перезагрузить) |
+| карты нашлись, скин не применился | кэш не сброшен: проверить в логе строку `cache: … leaf file(s) invalidated` |
 
 ## Лицензия
 
-`Hotd0gShim.h/.m` содержит сторонний код под GPL-3.0-or-later. Перед
-распространением исходников ознакомься с лицензией в заголовке файла и
-лицензионными условиями репозитория.
+`Hotd0gShim.h/.m` — вендоренный код hotd0g (Simon Münch, GPL-3.0-or-later), с
+добавленными `hd_set_carrier_bookmark`, `hd_direct_grant`, `hd_release_extension`.
+Поэтому проект в целом — **GPL-3.0-or-later**. Для личной сборки на своё
+устройство это ничего не меняет; для распространения — обязывает.
+
+## Дальше
+
+- Прикрутить полноценный UI AirCard (сетка карт, кроп фото, палитра) — сейчас
+  интерфейс минимальный, но сценарий тот же.
+- Иконка приложения, нормальные названия карт (по `pass.json` сети/банка).

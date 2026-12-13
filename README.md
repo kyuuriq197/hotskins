@@ -1,26 +1,64 @@
-# HotSkins
+# Hotskins
+Custom Apple Wallet card skins on iOS without jailbreak, pairing files, or VPN — powered by the hotd0g exploit.
 
-HotSkins creates Apple Wallet-style card artwork files from a photo and exports
-them through the iOS Files picker.
 
-The standard iOS build does not access or modify Apple Wallet. The
-Hotd0g/HDWallet sources remain in the repository but are excluded from the
-ordinary app target: standard iOS signing does not grant access to Wallet's
-private files or cache.
 
-See [`HotSkin/README.md`](HotSkin/README.md) for Xcode, unsigned IPA, signed IPA,
-and GitHub Actions build instructions, along with platform limitations.
+# HotSkins 🌭💳
 
-## Credits
+Customize your Apple Wallet card appearances on iOS without a jailbreak, computer, pairing files, or local VPN tunnels.
 
-- [AirCard-iOS](https://github.com/mak5er/aircard-ios) — artwork generation
-  and Wallet-format references.
-- hotd0g authors and contributors — source retained in this repository, but
-  not compiled into the standard iOS app.
+**HotSkins** is a port of [AirCard-iOS](https://github.com/mak5er/aircard-ios) rebuilt from the ground up to use the **hotd0g** exploit instead of `airlift`, enabling direct on-device read/write access to Wallet passes.
 
-## Limitation
+---
 
-The standard app target does not bypass the iOS sandbox. Apple signing
-certificates and Enterprise provisioning do not authorize access to Wallet's
-private files. The app exports artwork files only; it does not claim to update
-installed Wallet cards.
+## ✨ Features
+
+- **100% On-Device:** No PC/Mac, pairing files, or LocalDevVPN required.
+- **Custom Card Artwork:** Replace default card backgrounds and logos with your own images.
+- **Automatic Cache Refresh:** Clears `.cache` / `.pkcache` files so Apple Wallet immediately renders your new skins.
+- **Backup & Restore:** Safely revert cards back to their original stock appearance at any time.
+
+---
+
+## 📱 Compatibility
+
+- **Supported Exploit:** `hotd0g` (`siriactionsd` / `PhotosFileProvider` sandbox escape)
+- **iOS Versions:** Check the [hotd0g repository](#) for the exact list of supported iOS versions.
+- **Installation:** Sideload via AltStore, SideStore, TrollStore, or a developer certificate.
+
+---
+
+## 🚀 How to Use
+
+1. Sideload **HotSkins** onto your iOS device.
+2. Open the app and trigger the **hotd0g** exploit (if required by your build).
+3. Select the Apple Wallet card you want to customize.
+4. Pick a custom image from your Photo Library and apply the changes.
+5. Reopen **Apple Wallet** (or force-close it first) to see your new card skin.
+
+---
+
+## 🛠 Building from Source
+
+1. Clone the repository:
+   ```bash
+   git clone github.com/dbxnzx/hotskins
+   cd HotSkins
+   ```
+2. Open `HotSkins.xcodeproj` in Xcode.
+3. Update the **Bundle Identifier** and select your **Development Team** under *Signing & Capabilities*.
+4. Build and run on your device.
+
+---
+
+## 🙏 Credits & Acknowledgments
+
+- **[mak5er](https://github.com/mak5er)** — Original `AirCard-iOS` project and UI/Wallet logic.
+- **hotd0g authors** — For the `siriactionsd` / `PhotosFileProvider` exploit.
+- **[kolbicz](https://github.com/kolbicz)** — Reference implementation for `hotd0g` file operations.
+
+---
+
+## ⚠️ Disclaimer
+
+This tool modifies system files inside `/private/var/mobile/Library/Passes/`. Use it at your own risk. Always keep backups of your original assets, and note that removing and re-adding a card to Apple Wallet will reset its appearance to default.
