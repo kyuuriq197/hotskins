@@ -39,6 +39,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: HotSkins-unsigned-Release-IPA
-          path: HotSkin/build/Skins-Release-unsigned.ipa
+          path: HotSkin/build/Skins.ipa
           if-no-files-found: error
           retention-days: 14
