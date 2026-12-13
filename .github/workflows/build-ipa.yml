@@ -1,0 +1,44 @@
+name: Build iOS IPA
+
+on:
+  push:
+    paths:
+      - "HotSkin/**"
+      - ".github/workflows/build-ipa.yml"
+  pull_request:
+    paths:
+      - "HotSkin/**"
+      - ".github/workflows/build-ipa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unsigned-release:
+    name: Build unsigned Release IPA
+    runs-on: macos-15-intel
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Verify Intel runner
+        run: test "$(uname -m)" = "x86_64"
+
+      - name: Validate build script
+        run: bash -n HotSkin/build-ipa.sh
+
+      - name: Build and verify IPA
+        working-directory: HotSkin
+        run: ./build-ipa.sh
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: HotSkins-unsigned-Release-IPA
+          path: HotSkin/build/Skins-Release-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
